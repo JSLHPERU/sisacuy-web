@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISACUY - Visualizador Interactivo de Galpones y Pozas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold text-primary" href="dashboard_pozas.html"><i class="bi bi-paw"></i> SISACUY</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="menuPrincipal">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item"><a class="nav-link active" href="dashboard_pozas.html">Pozas y Animales</a></li>
+                <li class="nav-item"><a class="nav-link" href="empadre.html">Empadre y Genética</a></li>
+                <li class="nav-item"><a class="nav-link" href="sanidad.html">Sanidad y Mermas</a></li>
+                <li class="nav-item"><a class="nav-link" href="campo_movil.html">Partos (Táctil)</a></li>
+                <li class="nav-item"><a class="nav-link" href="ventas_saca.html">Comercial y Saca</a></li>
+                <li class="nav-item"><a class="nav-link" href="dashboard_pozas.xhtml">Vista JSF</a></li>
+                <li class="nav-item"><a class="nav-link" href="backup.html">Respaldo BD</a></li>
+            </ul>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="api/reportes/excel" class="btn btn-sm btn-success"><i class="bi bi-file-earmark-excel"></i> Exportar REP001</a>
+                <a href="login.xhtml" class="btn btn-sm btn-outline-light"><i class="bi bi-box-arrow-right"></i> Salir</a>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-4">
+    <div class="border-start border-4 border-primary ps-3 mb-4">
+        <h3 class="mb-0 fw-bold">Visualizador Interactivo de Galpones y Pozas</h3>
+        <small class="text-muted">Control de Aforo, Pesaje Manual y Traslado entre Pozas</small>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body row g-3 align-items-end">
+            <div class="col-12 col-md-5">
+                <label class="form-label fw-semibold"><i class="bi bi-building"></i> Seleccionar Galpón:</label>
+                <select id="filtroGalpon" class="form-select" onchange="cargarPozas()">
+                    <option value="0">Todos los Galpones</option>
+                    <option value="1">Galpón N° 1 - Reproducción y Empadre</option>
+                    <option value="2">Galpón N° 2 - Engorde Comercial</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label fw-semibold"><i class="bi bi-funnel"></i> Filtrar Etapa:</label>
+                <select id="filtroEtapa" class="form-select" onchange="cargarPozas()">
+                    <option value="TODAS">Todas las Pozas</option>
+                    <option value="Empadre">Empadre</option>
+                    <option value="Maternidad">Maternidad</option>
+                    <option value="Recria">Recría</option>
+                    <option value="Engorde">Engorde</option>
+                    <option value="Enfermeria">Enfermería</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-3 d-grid">
+                <button class="btn btn-primary fw-semibold" onclick="cargarPozas()">
+                    <i class="bi bi-arrow-clockwise"></i> Actualizar Aforo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="contenedorPozas" class="row g-3"></div>
+</div>
+
+<!-- Modal Listado, Pesaje Manual y Cambio de Poza -->
+<div class="modal fade" id="modalAnimalesPoza" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold" id="tituloModalPoza">Animales en Poza</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Arete</th>
+                                <th>Línea / Sexo</th>
+                                <th style="min-width: 190px;">Pesaje Manual (g)</th>
+                                <th style="min-width: 230px;">Cambiar de Poza</th>
+                                <th>Condición</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyAnimalesPoza"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let todasLasPozas = [];
+let pozaActualModal = { idPoza: 0, codigoPoza: '', tipoPoza: '' };
+let modalInstancia = null;
+
+async function cargarPozas() {
+    // Obtiene catálogo completo de pozas para los selectores de traslado
+    const respAll = await fetch('api/pozas?galpon=0&etapa=TODAS');
+    todasLasPozas = await respAll.json();
+
+    const galpon = document.getElementById('filtroGalpon').value;
+    const etapa = document.getElementById('filtroEtapa').value;
+    const resp = await fetch(`api/pozas?galpon=${galpon}&etapa=${etapa}`);
+    const pozas = await resp.json();
+
+    const cont = document.getElementById('contenedorPozas');
+    cont.innerHTML = '';
+
+    pozas.forEach(p => {
+        const esSobrecarga = p.estado === 'Sobrecargado';
+        const colorBorde = esSobrecarga ? 'border-danger' : (p.tipoPoza === 'Enfermeria' ? 'border-warning' : 'border-success');
+        const badgeColor = esSobrecarga ? 'bg-danger' : (p.tipoPoza === 'Engorde' ? 'bg-info text-dark' : 'bg-success');
+
+        cont.innerHTML += `
+        <div class="col-12 col-sm-6 col-lg-4">
+            <div class="card h-100 shadow-sm border-top border-4 ${colorBorde}">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="card-title fw-bold mb-0">Poza ${p.codigoPoza}</h5>
+                        <span class="badge ${badgeColor}">${p.tipoPoza}</span>
+                    </div>
+                    <p class="small text-muted mb-1">${p.nombreGalpon}</p>
+                    <p class="mb-1"><strong>Carga Actual:</strong> ${p.stockVivo} / ${p.aforoMaximo} animales</p>
+                    <p class="mb-2"><strong>Peso Promedio:</strong> ${p.pesoPromedio} g</p>
+                    <div class="progress mb-2" style="height: 8px;">
+                        <div class="progress-bar ${esSobrecarga ? 'bg-danger' : 'bg-success'}"
+                             style="width: ${Math.min(p.porcentajeOcupacion, 100)}%"></div>
+                    </div>
+                    ${esSobrecarga ? `<div class="text-danger small fw-bold mb-2"><i class="bi bi-exclamation-triangle-fill"></i> Sobrepoblación (${p.porcentajeOcupacion}%)</div>` : ''}
+                    ${p.fechaEstParto ? `<div class="text-primary small mb-2"><i class="bi bi-calendar-event"></i> Est. Parto: ${p.fechaEstParto}</div>` : ''}
+                    <div class="mt-auto pt-2 d-grid">
+                        <button class="btn btn-outline-primary btn-sm fw-semibold" onclick="verAnimalesPoza(${p.idPoza}, '${p.codigoPoza}', '${p.tipoPoza}')">
+                            <i class="bi bi-sliders"></i> Gestionar Animales, Pesaje y Traslado (${p.stockVivo})
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    });
+}
+
+async function verAnimalesPoza(idPoza, codigoPoza, tipoPoza) {
+    pozaActualModal = { idPoza, codigoPoza, tipoPoza };
+    document.getElementById('tituloModalPoza').textContent = `Gestión de Ejemplares - Poza ${codigoPoza} (${tipoPoza})`;
+    const tbody = document.getElementById('tbodyAnimalesPoza');
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center">Cargando animales...</td></tr>';
+
+    if (!modalInstancia) {
+        modalInstancia = new bootstrap.Modal(document.getElementById('modalAnimalesPoza'));
+    }
+    modalInstancia.show();
+    await recargarTablaModal();
+}
+
+async function recargarTablaModal() {
+    const { idPoza } = pozaActualModal;
+    const tbody = document.getElementById('tbodyAnimalesPoza');
+    const resp = await fetch(`api/animales?idPoza=${idPoza}`);
+    const animales = await resp.json();
+
+    if (animales.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No hay animales registrados actualmente en esta poza.</td></tr>';
+        return;
+    }
+
+    const opcionesPozas = todasLasPozas
+        .filter(pz => pz.idPoza !== idPoza)
+        .map(pz => `<option value="${pz.idPoza}">${pz.codigoPoza} (${pz.tipoPoza})</option>`)
+        .join('');
+
+    tbody.innerHTML = '';
+    animales.forEach(a => {
+        const apto = a.pesoActual >= 900
+            ? '<span class="badge bg-success">Apto Saca (&ge;900g)</span>'
+            : '<span class="badge bg-secondary">En Crecimiento</span>';
+
+        tbody.innerHTML += `
+        <tr>
+            <td class="fw-bold">${a.codigoArete || 'S/N'}</td>
+            <td>
+                ${a.lineaGenetica}
+                ${a.sexo === 'M' ? '<span class="badge bg-primary ms-1">M</span>' : '<span class="badge bg-danger ms-1">H</span>'}
+            </td>
+            <td>
+                <div class="input-group input-group-sm">
+                    <input type="number" id="peso_${a.idAnimal}" class="form-control" value="${a.pesoActual}" step="5" min="50">
+                    <button class="btn btn-success" onclick="guardarPeso(${a.idAnimal})" title="Guardar Peso">
+                        <i class="bi bi-check-lg"></i>
+                    </button>
+                </div>
+            </td>
+            <td>
+                <div class="input-group input-group-sm">
+                    <select id="dest_${a.idAnimal}" class="form-select">
+                        ${opcionesPozas}
+                    </select>
+                    <button class="btn btn-warning fw-semibold" onclick="moverAnimal(${a.idAnimal})" title="Trasladar a Poza">
+                        <i class="bi bi-arrow-left-right"></i> Mover
+                    </button>
+                </div>
+            </td>
+            <td>${apto}</td>
+        </tr>`;
+    });
+}
+
+async function guardarPeso(idAnimal) {
+    const nuevoPeso = parseFloat(document.getElementById(`peso_${idAnimal}`).value);
+    const resp = await fetch('api/animales', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ accion: 'PESAR', idAnimal, pesoActual: nuevoPeso })
+    });
+    const res = await resp.json();
+    if (res.ok) {
+        await recargarTablaModal();
+        await cargarPozas(); // Actualiza el peso promedio de la tarjeta
+    } else {
+        alert('Error: ' + res.error);
+    }
+}
+
+async function moverAnimal(idAnimal) {
+    const idPozaDestino = parseInt(document.getElementById(`dest_${idAnimal}`).value);
+    const resp = await fetch('api/animales', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ accion: 'MOVER', idAnimal, idPozaDestino })
+    });
+    const res = await resp.json();
+    if (res.ok) {
+        alert(res.mensaje);
+        await recargarTablaModal();
+        await cargarPozas(); // Actualiza stock y aforo en ambas pozas
+    } else {
+        alert('Error: ' + res.error);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', cargarPozas);
+</script>
+</body>
+</html>

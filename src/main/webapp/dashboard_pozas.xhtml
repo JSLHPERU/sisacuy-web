@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://xmlns.jcp.org/jsf/html"
+      xmlns:f="http://xmlns.jcp.org/jsf/core"
+      xmlns:b="http://bootsfaces.net/ui">
+<h:head>
+    <title>SISACUY - Control JSF &amp; BootFaces</title>
+</h:head>
+<h:body style="background-color: #f8f9fa;">
+    <b:navBar brand="SISACUY" brandHref="dashboard_pozas.xhtml" inverse="true">
+        <b:navbarLinks>
+            <b:navLink value="Tabla JSF Pozas" href="dashboard_pozas.xhtml" active="true" />
+            <b:navLink value="Vista Tarjetas (AJAX)" href="dashboard_pozas.html" />
+            <b:navLink value="Empadre y Genética" href="empadre.html" />
+            <b:navLink value="Registro Táctil Galpón" href="campo_movil.html" />
+            <b:navLink value="Comercial y Saca" href="ventas_saca.html" />
+        </b:navbarLinks>
+    </b:navBar>
+
+    <b:container style="margin-top: 20px;">
+        <b:panel title="REP001: Control de Ocupación y Rendimiento Zootécnico en Pozas (JSF DataTable)" look="primary" collapsible="false">
+            <h:form id="formFiltroJSF">
+                <b:row>
+                    <b:column col-md="4">
+                        <b:selectOneMenu label="Galpón:" value="#{pozaBean.galponSeleccionado}">
+                            <f:selectItem itemLabel="Todos los Galpones" itemValue="0" />
+                            <f:selectItem itemLabel="Galpón N° 1 - Reproducción" itemValue="1" />
+                            <f:selectItem itemLabel="Galpón N° 2 - Engorde Comercial" itemValue="2" />
+                        </b:selectOneMenu>
+                    </b:column>
+                    <b:column col-md="4">
+                        <b:selectOneMenu label="Etapa Productiva:" value="#{pozaBean.etapaSeleccionada}">
+                            <f:selectItem itemLabel="Todas las Etapas" itemValue="TODAS" />
+                            <f:selectItem itemLabel="Empadre" itemValue="Empadre" />
+                            <f:selectItem itemLabel="Maternidad" itemValue="Maternidad" />
+                            <f:selectItem itemLabel="Engorde" itemValue="Engorde" />
+                            <f:selectItem itemLabel="Enfermería" itemValue="Enfermeria" />
+                        </b:selectOneMenu>
+                    </b:column>
+                    <b:column col-md="4" style="padding-top: 25px;">
+                        <b:commandButton value="Filtrar Pozas" action="#{pozaBean.filtrarPozas}" look="primary" style="margin-right: 8px;" />
+                        <a href="api/reportes/excel" class="btn btn-success">Exportar Excel (REP001)</a>
+                    </b:column>
+                </b:row>
+
+                <b:dataTable value="#{pozaBean.listaPozas}" var="p" responsive="true">
+                    <b:dataTableColumn value="#{p.codigoPoza}" label="Código Poza" />
+                    <b:dataTableColumn value="#{p.nombreGalpon}" label="Galpón" />
+                    <b:dataTableColumn value="#{p.tipoPoza}" label="Etapa" />
+                    <b:dataTableColumn value="#{p.stockVivo}" label="Stock Vivo" />
+                    <b:dataTableColumn value="#{p.aforoMaximo}" label="Aforo Máx." />
+                    <b:dataTableColumn value="#{p.porcentajeOcupacion} %" label="Ocupación" />
+                    <b:dataTableColumn value="#{p.pesoPromedio} g" label="Peso Promedio" />
+                    <b:dataTableColumn value="#{p.estado}" label="Estado" />
+                </b:dataTable>
+            </h:form>
+        </b:panel>
+    </b:container>
+</h:body>
+</html>
