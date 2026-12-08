@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISACUY - Empadre y Control Genealógico</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold text-primary" href="dashboard_pozas.html"><i class="bi bi-paw"></i> SISACUY</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="menuPrincipal">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link" href="dashboard_pozas.html">Pozas y Animales</a></li>
+                <li class="nav-item"><a class="nav-link active" href="empadre.html">Empadre y Genética</a></li>
+                <li class="nav-item"><a class="nav-link" href="sanidad.html">Sanidad y Mermas</a></li>
+                <li class="nav-item"><a class="nav-link" href="campo_movil.html">Partos (Táctil)</a></li>
+                <li class="nav-item"><a class="nav-link" href="ventas_saca.html">Comercial y Saca</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-4">
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h4 class="fw-bold border-start border-4 border-primary ps-3 mb-1">Asignación de Empadre y Control Genealógico</h4>
+            <p class="text-muted small mb-4">Evaluación automatizada de parentesco para prevenir consanguinidad en pozas</p>
+
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold">Poza de Empadre Destino:</label>
+                    <select id="idPoza" class="form-select">
+                        <option value="1">Poza P-101 (Empadre - Galpón 1)</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold">1. Reproductor Macho:</label>
+                    <select id="areteMacho" class="form-select" onchange="revalidarTodasLasHembras()"></select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold">Fecha de Empadre:</label>
+                    <input type="date" id="fechaInicio" class="form-control" onchange="calcularFechaParto()">
+                </div>
+            </div>
+
+            <div class="row g-2 mb-3 align-items-end">
+                <div class="col-12 col-md-8">
+                    <label class="form-label fw-semibold">2. Seleccionar Hembra Reproductora para el Lote:</label>
+                    <select id="selectHembra" class="form-select"></select>
+                </div>
+                <div class="col-12 col-md-4 d-grid">
+                    <button class="btn btn-primary fw-semibold" onclick="validarYAñadirHembra()">
+                        <i class="bi bi-shield-check"></i> Validar Árbol y Añadir
+                    </button>
+                </div>
+            </div>
+
+            <ul id="listaHembras" class="list-group mb-3"></ul>
+            <div id="alertaConsanguinidad" class="alert alert-danger d-none fw-semibold"></div>
+
+            <div class="row g-3 align-items-center bg-light p-3 rounded border mb-3">
+                <div class="col-12 col-md-6">
+                    <span class="text-muted small d-block">Fecha Probable de Parto (+67 días gestación):</span>
+                    <strong id="lblFechaParto" class="fs-5 text-primary">--/--/----</strong>
+                </div>
+                <div class="col-12 col-md-6 text-md-end d-grid d-md-block">
+                    <button id="btnGuardarEmpadre" class="btn btn-success btn-lg fw-bold" onclick="guardarEmpadre()">
+                        <i class="bi bi-save"></i> Guardar y Programar Empadre
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+let loteHembras = [];
+
+async function inicializarEmpadre() {
+    const hoy = new Date().toISOString().split('T')[0];
+    document.getElementById('fechaInicio').value = hoy;
+    calcularFechaParto();
+
+    const resp = await fetch('api/animales');
+    const animales = await resp.json();
+
+    const selMacho = document.getElementById('areteMacho');
+    const selHembra = document.getElementById('selectHembra');
+
+    animales.filter(a => a.sexo === 'M' && a.pesoActual >= 850).forEach(m => {
+        selMacho.innerHTML += `<option value="${m.codigoArete}">${m.codigoArete} (${m.lineaGenetica} - ${m.pesoActual}g)</option>`;
+    });
+    animales.filter(a => a.sexo === 'H' && a.pesoActual >= 750).forEach(h => {
+        selHembra.innerHTML += `<option value="${h.codigoArete}">${h.codigoArete} (${h.lineaGenetica} - ${h.pesoActual}g)</option>`;
+    });
+}
+
+function calcularFechaParto() {
+    const f = document.getElementById('fechaInicio').value;
+    if (!f) return;
+    const fecha = new Date(f + 'T00:00:00');
+    fecha.setDate(fecha.getDate() + 67);
+    document.getElementById('lblFechaParto').textContent = fecha.toLocaleDateString('es-PE');
+}
+
+async function validarYAñadirHembra() {
+    const hembra = document.getElementById('selectHembra').value;
+    if (!hembra || loteHembras.some(item => item.hembra === hembra)) return;
+    await evaluarHembra(hembra);
+}
+
+async function evaluarHembra(hembra) {
+    const macho = document.getElementById('areteMacho').value;
+    const resp = await fetch(`api/empadre?macho=${encodeURIComponent(macho)}&hembra=${encodeURIComponent(hembra)}`);
+    const data = await resp.json();
+    loteHembras.push({ hembra, consanguineo: data.consanguineo, mensaje: data.mensaje });
+    renderizarLote();
+}
+
+async function revalidarTodasLasHembras() {
+    const actuales = loteHembras.map(x => x.hembra);
+    loteHembras = [];
+    for (const h of actuales) {
+        await evaluarHembra(h);
+    }
+}
+
+function retirarHembra(hembra) {
+    loteHembras = loteHembras.filter(x => x.hembra !== hembra);
+    renderizarLote();
+}
+
+function renderizarLote() {
+    const ul = document.getElementById('listaHembras');
+    ul.innerHTML = '';
+    let hayBloqueo = false;
+    let msgBloqueo = '';
+
+    loteHembras.forEach(item => {
+        if (item.consanguineo) {
+            hayBloqueo = true;
+            msgBloqueo = item.mensaje;
+        }
+        ul.innerHTML += `
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 ${item.consanguineo ? 'list-group-item-danger' : ''}">
+            <div>
+                <strong>${item.hembra}</strong>
+                <span class="badge ms-2 ${item.consanguineo ? 'bg-danger' : 'bg-success'}">${item.consanguineo ? 'Parentesco 1er Grado' : 'Sin Consanguinidad'}</span>
+            </div>
+            <button class="btn btn-sm btn-outline-danger" onclick="retirarHembra('${item.hembra}')">
+                <i class="bi bi-trash"></i> Retirar
+            </button>
+        </li>`;
+    });
+
+    const alerta = document.getElementById('alertaConsanguinidad');
+    if (hayBloqueo) {
+        alerta.textContent = msgBloqueo + ' Retire la hembra emparentada para habilitar el guardado.';
+        alerta.classList.remove('d-none');
+        document.getElementById('btnGuardarEmpadre').disabled = true;
+    } else {
+        alerta.classList.add('d-none');
+        document.getElementById('btnGuardarEmpadre').disabled = (loteHembras.length === 0);
+    }
+}
+
+async function guardarEmpadre() {
+    const payload = {
+        idPoza: parseInt(document.getElementById('idPoza').value),
+        areteMacho: document.getElementById('areteMacho').value,
+        fechaInicio: document.getElementById('fechaInicio').value
+    };
+    const resp = await fetch('api/empadre', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+    const res = await resp.json();
+    if (res.ok) {
+        alert('Empadre registrado con éxito. Parto estimado: ' + res.fechaProbableParto);
+        loteHembras = [];
+        renderizarLote();
+    } else {
+        alert('Error: ' + res.error);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', inicializarEmpadre);
+</script>
+</body>
+</html>

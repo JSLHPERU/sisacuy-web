@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://xmlns.jcp.org/jsf/html"
+      xmlns:b="http://bootsfaces.net/ui">
+<h:head>
+    <title>SISACUY - Inicio de Sesión</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+</h:head>
+<h:body style="background: linear-gradient(135deg, #0d6efd 0%, #084298 100%); min-height: 100vh; display: flex; align-items: center;">
+    <b:container>
+        <b:row>
+            <b:column col-lg="4" offset-lg="4" col-md="6" offset-md="3" col-sm="10" offset-sm="1">
+                <b:panel look="default" collapsible="false" style="border-radius: 14px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+                    <div class="text-center" style="margin-bottom: 20px;">
+                        <h2 style="font-weight: 800; color: #0d6efd; margin-bottom: 4px;">SISACUY</h2>
+                        <p class="text-muted" style="font-size: 13px;">Granja de Cuyes LERIHUIRA - Tayacaja</p>
+                    </div>
+                    <h:form id="formLogin">
+                        <b:messages id="msgs" />
+                        <b:inputText label="Usuario / DNI" value="#{loginBean.username}" placeholder="Ej. U23328600" required="true" />
+                        <b:inputSecret label="Contraseña" value="#{loginBean.password}" placeholder="••••••••" required="true" />
+                        <b:commandButton value="INGRESAR AL SISTEMA" action="#{loginBean.ingresar}" look="primary" size="lg" style="width: 100%; font-weight: bold; margin-top: 10px;" />
+                    </h:form>
+                </b:panel>
+            </b:column>
+        </b:row>
+    </b:container>
+</h:body>
+</html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISACUY - Control de Sanidad y Mermas</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold text-primary" href="dashboard_pozas.html"><i class="bi bi-paw"></i> SISACUY</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="menuPrincipal">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item"><a class="nav-link" href="dashboard_pozas.html">Pozas y Animales</a></li>
+                <li class="nav-item"><a class="nav-link" href="empadre.html">Empadre y Genética</a></li>
+                <li class="nav-item"><a class="nav-link active" href="sanidad.html">Sanidad y Mermas</a></li>
+                <li class="nav-item"><a class="nav-link" href="campo_movil.html">Partos (Táctil)</a></li>
+                <li class="nav-item"><a class="nav-link" href="ventas_saca.html">Comercial y Saca</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-4">
+    <h3 class="fw-bold border-start border-4 border-warning ps-3 mb-4">Vigilancia Sanitaria, Enfermería y Control de Mermas</h3>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h5 class="fw-bold text-primary mb-3"><i class="bi bi-heart-pulse"></i> Registrar Atención / Baja</h5>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Seleccionar Ejemplar (Arete):</label>
+                        <select id="selectAreteSanidad" class="form-select"></select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Acción Clínica:</label>
+                        <select id="accionSanidad" class="form-select">
+                            <option value="AISLAR">Aislar en Poza de Enfermería (P-103)</option>
+                            <option value="ALTA">Dar Alta Médica (Recuperado)</option>
+                            <option value="BAJA">Registrar Baja por Mortalidad (Descuenta Stock)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Diagnóstico Presuntivo / Causa:</label>
+                        <input type="text" id="diagnostico" class="form-control" placeholder="Ej. Neumonía leve / Salmonelosis">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Tratamiento / Posología:</label>
+                        <input type="text" id="tratamiento" class="form-control" placeholder="Ej. Enrofloxacina 10% - 0.2 ml">
+                    </div>
+
+                    <div class="d-grid">
+                        <button class="btn btn-warning fw-bold" onclick="guardarSanidad()">
+                            <i class="bi bi-check-circle"></i> Guardar Registro Sanitario
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-7">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h5 class="fw-bold text-dark mb-3"><i class="bi bi-journal-medical"></i> Bitácora Clínica e Historial de Mermas (REP003)</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Arete</th>
+                                    <th>Diagnóstico</th>
+                                    <th>Tratamiento</th>
+                                    <th>Resultado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyHistorialSanidad"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+async function cargarDatosSanidad() {
+    const respAnim = await fetch('api/animales');
+    const animales = await respAnim.json();
+    const sel = document.getElementById('selectAreteSanidad');
+    sel.innerHTML = '';
+    animales.forEach(a => {
+        sel.innerHTML += `<option value="${a.codigoArete}">${a.codigoArete} (${a.lineaGenetica} - ${a.estado})</option>`;
+    });
+
+    const respHist = await fetch('api/campo');
+    const historial = await respHist.json();
+    const tbody = document.getElementById('tbodyHistorialSanidad');
+    tbody.innerHTML = '';
+    historial.forEach(h => {
+        const badge = h.esMortalidad
+            ? '<span class="badge bg-danger">Baja / Muerto</span>'
+            : `<span class="badge bg-warning text-dark">${h.estadoAnimal}</span>`;
+        tbody.innerHTML += `
+        <tr>
+            <td class="small">${h.fecha}</td>
+            <td class="fw-bold">${h.codigoArete}</td>
+            <td>${h.diagnostico || '-'}</td>
+            <td class="small">${h.tratamiento || '-'}</td>
+            <td>${badge}</td>
+        </tr>`;
+    });
+}
+
+async function guardarSanidad() {
+    const accion = document.getElementById('accionSanidad').value;
+    const payload = {
+        tipoEvento: 'SANIDAD',
+        codigoArete: document.getElementById('selectAreteSanidad').value,
+        diagnostico: document.getElementById('diagnostico').value.trim(),
+        tratamiento: document.getElementById('tratamiento').value.trim(),
+        esMortalidad: accion === 'BAJA',
+        darAlta: accion === 'ALTA'
+    };
+
+    const resp = await fetch('api/campo', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    });
+    const res = await resp.json();
+    alert(res.ok ? res.mensaje : 'Error: ' + res.error);
+    if (res.ok) {
+        document.getElementById('diagnostico').value = '';
+        document.getElementById('tratamiento').value = '';
+        cargarDatosSanidad();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', cargarDatosSanidad);
+</script>
+</body>
+</html>
