@@ -1,0 +1,19 @@
+﻿# Compilados y empaquetados Maven
+target/
+*.war
+*.jar
+*.ear
+*.class
+
+# Archivos de IDEs (NetBeans, VS Code, IntelliJ, Eclipse)
+.vscode/
+.idea/
+*.iml
+nbproject/private/
+build/
+dist/
+
+# Logs y temporales de sistema operativo
+*.log
+.DS_Store
+Thumbs.db
